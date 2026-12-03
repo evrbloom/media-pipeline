@@ -4,6 +4,7 @@
 
 ![Runtime](https://img.shields.io/badge/Python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
+[![CI](https://github.com/evrbloom/media-pipeline/actions/workflows/build.yml/badge.svg)](https://github.com/evrbloom/media-pipeline/actions/workflows/build.yml)
 
 ---
 
@@ -284,8 +285,9 @@ rm -rf "$demo_dir" "$MEDIA_BASE_DIR"
 
 - **当前已验证范围**：
   - 本机 Python 3.11.9 独立环境通过 `ruff check`（0 错误）、`ruff format --check`（27 个文件格式合规）、`pytest` 全量 **97 passed**（0 failed / 0 error / 0 skipped / 0 xfailed）及离线演示 7 组断言；
-  - 本机 `docker build` 成功（Docker `27.3.1`，镜像体积 `616MB`，容器内 `Python 3.11.11`、`ffmpeg 5.1.9-0+deb12u1`，`pika`/`psycopg2`/`openai`/`redis` 导入 `deps_import=OK`），容器 `/app` 核查 `.private`、`database`、`k8s`、`etc/cookies.txt`、`etc/video_data.json`、`docs/reports` 6 类敏感路径均 `OK absent`，且 `docker run --rm --network none -e PROCESS_TYPE=demo_offline -e MEDIA_BASE_DIR=/tmp/mp_docker_demo <image>` 在 OS 级断网隔离下通过全部 7 组断言（完整记录见 [docs/verification.md](docs/verification.md)）。
-- **尚未覆盖 / 需真实环境联调**：[Dockerfile](Dockerfile) 未预装 `biliup`；[docker-compose.yml](docker-compose.yml) 真实 PostgreSQL / RabbitMQ / Redis 服务联调、真实 OpenAI SDK HTTP 传输、`yt-dlp` 与 `biliup` 平台实测以及远端 GitHub Actions 流水线实跑均仍待验证。
+  - 本机 `docker build` 成功（Docker `27.3.1`，镜像体积 `616MB`，容器内 `Python 3.11.11`、`ffmpeg 5.1.9-0+deb12u1`，`pika`/`psycopg2`/`openai`/`redis` 导入 `deps_import=OK`），容器 `/app` 核查 `.private`、`database`、`k8s`、`etc/cookies.txt`、`etc/video_data.json`、`docs/reports` 6 类敏感路径均 `OK absent`，且 `docker run --rm --network none -e PROCESS_TYPE=demo_offline -e MEDIA_BASE_DIR=/tmp/mp_docker_demo <image>` 在 OS 级断网隔离下通过全部 7 组断言；
+  - 远端 GitHub Actions `Offline CI`（`build.yml`）已实跑通过（见 https://github.com/evrbloom/media-pipeline/actions/workflows/build.yml ；完整记录见 [docs/verification.md](docs/verification.md)）。
+- **尚未覆盖 / 需真实环境联调**：[Dockerfile](Dockerfile) 未预装 `biliup`；[docker-compose.yml](docker-compose.yml) 真实 PostgreSQL / RabbitMQ / Redis 服务联调、真实 OpenAI SDK HTTP 传输及 `yt-dlp` / `biliup` 平台实测均仍待验证。
 
 ---
 
@@ -342,7 +344,7 @@ media-pipeline/
 ### 当前已知边界
 - **跨存储事务窗口**：数据库写库、RabbitMQ 消息发布确认与 `basic_ack` 为各自独立提交；极端崩溃时存在重复投递或状态领先于队列消息的窗口，系统**不宣称** `exactly-once` 或包含 Outbox 事务表。
 - **上传单副本假设**：上传阶段的 `downloaded -> uploading` CAS 状态守卫面向单实例消费者设计；当前未实现分布式租约或外部平台幂等查重接口。
-- **实时与容器验证边界**：镜像构建与 `--network none` 容器内离线演示已验证通过，但 `Dockerfile` 未预装 `biliup`；`docker-compose.yml` 真实中间件联调、真实 OpenAI SDK/下载/投稿平台调用以及远端 GitHub Actions 执行均尚未完成实际环境验收。
+- **实时与容器验证边界**：镜像构建、`--network none` 容器内离线演示以及远端 GitHub Actions `Offline CI`（`build.yml`）均已验证通过，但 `Dockerfile` 未预装 `biliup`；`docker-compose.yml` 真实中间件联调以及真实 OpenAI SDK/下载/投稿平台调用仍待验证。
 
 ### 后续演进方向
 - 在隔离联调环境中完成 PostgreSQL、RabbitMQ、Redis 真实中间件集成验收与容器端到端构建测试。

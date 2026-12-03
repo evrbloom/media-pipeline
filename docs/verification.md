@@ -11,8 +11,9 @@
 | **消费者主控、状态机与校验逻辑** | 真实执行 | 翻译/下载/上传控制核、重试预算、JSON/路径/`video_id` 校验、CAS 抢占、`upload_uncertain` 保护与 JSONL 事件追踪均执行真实源码 |
 | **本地文件系统与结构化事件日志** | 真实读写（临时目录） | 离线演示与单元测试在显式传入的临时目录中真实读写媒体占位文件、假认证文件与 `pipeline_events.jsonl` |
 | **Docker 镜像构建与断网容器演示** | 真实构建与隔离运行 | 本机已完成 `docker build`（`616MB`）、`/app` 敏感目录缺失核查及 `--network none` 容器内离线演示 7 组断言 |
+| **远端 GitHub Actions（Offline CI）** | 真实执行通过 | 远端 GitHub Actions `Offline CI`（`build.yml`）已实跑通过（见 https://github.com/evrbloom/media-pipeline/actions/workflows/build.yml ） |
 | **PostgreSQL / RabbitMQ / Redis / OpenAI SDK / CLI** | 离线模拟适配器（Stub） | 单元测试与 [demo_offline_pipeline.py](../scripts/demo_offline_pipeline.py) 使用内存队列/DB/Redis/模型与子进程模拟，不连真实网络或数据库 |
-| **Compose 真实中间件、外部平台与远端 CI** | 未覆盖 / 待真实环境联调 | `docker-compose.yml` 真实中间件联调、真实 `openai` HTTP 传输、`yt-dlp`/`biliup` 实际调用（镜像未预装 `biliup`）与远端 GitHub Actions 均仍待验 |
+| **Compose 真实中间件与外部平台** | 未覆盖 / 待真实环境联调 | `docker-compose.yml` 真实中间件联调、真实 `openai` HTTP 传输与 `yt-dlp`/`biliup` 实际调用（镜像未预装 `biliup`）均仍待验 |
 
 ---
 
@@ -79,6 +80,7 @@ rm -rf "$demo_dir" "$MEDIA_BASE_DIR"
 | 事件按 ID 查询（×3） | `python -B scripts/trace_video.py --video-id <ID> --json` | macOS / Python 3.11.9（标准库） | 2026-12-03 | `0` | `demo_ok_001`（3 条）、`demo_llm_bad_002`（5 条）、`demo_up_unknown_005`（4 条），`skipped_lines: 0` |
 | 容器构建与 `/app` 核查 | `docker build` + 运行时导入与 `/app` 目录检查 | Docker `27.3.1` / `Python 3.11.11` / `ffmpeg 5.1.9-0+deb12u1` | 2026-12-03 | `0` | 镜像 `616MB`；`pika`/`psycopg2`/`openai`/`redis` 导入 `deps_import=OK`；`.private`、`database`、`k8s`、`etc/cookies.txt`、`etc/video_data.json`、`docs/reports` 6 类路径全部 `OK absent` |
 | 断网容器离线演示 | `docker run --rm --network none -e PROCESS_TYPE=demo_offline -e MEDIA_BASE_DIR=/tmp/mp_docker_demo <image>` | Docker `27.3.1` / `--network none` OS 级断网 | 2026-12-03 | `0` | 通过全部 7 组离线演示断言 |
+| 远端 GitHub Actions（`Offline CI`） | [build.yml](../.github/workflows/build.yml) | GitHub Actions `ubuntu-latest` / `Python 3.11` | 2026-12-04 | `0` | 远端 GitHub Actions `Offline CI`（`build.yml`）已实跑通过（见 https://github.com/evrbloom/media-pipeline/actions/workflows/build.yml ） |
 
 ---
 
@@ -88,5 +90,4 @@ rm -rf "$demo_dir" "$MEDIA_BASE_DIR"
 
 1. **真实中间件联调（`docker-compose.yml`）**：[docker-compose.yml](../docker-compose.yml) 与 [scripts/demo_real_middleware.py](../scripts/demo_real_middleware.py) 用于后续连接真实 PostgreSQL、RabbitMQ 与 Redis 的局部联调探针（模型与上传命令仍为模拟，下载产物需手动构造）；虽然基础镜像构建与断网容器离线演示已验证通过，但 Compose 真实中间件服务的并发约束、Quorum 队列持久化与 Redis 真实网络超时时序仍待验。
 2. **真实 OpenAI SDK、下载与投稿平台验收**：本机与容器均未连接真实外部服务；[Dockerfile](../Dockerfile) 未预装 `biliup`；真实 API 凭据鉴权、传输超时行为、`yt-dlp` 下载及 `biliup` 平台投稿回执格式仍待验。
-3. **远端 GitHub Actions 执行**：[build.yml](../.github/workflows/build.yml) 已在本地对照 Linux Runner 与 `runner.temp` 上下文规则完成配置与等效命令验证，但尚未推送至 GitHub 触发远端 Actions 实跑。
-4. **生产部署与人工重放工具**：上传容器仍需外部准备可用的 `biliup` 二进制与认证文件只读挂载；死信与 `manual_review_upload_queue` 的自动化受控重放工具尚未开发。
+3. **生产部署与人工重放工具**：上传容器仍需外部准备可用的 `biliup` 二进制与认证文件只读挂载；死信与 `manual_review_upload_queue` 的自动化受控重放工具尚未开发。
