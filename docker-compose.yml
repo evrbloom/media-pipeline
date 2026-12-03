@@ -1,0 +1,133 @@
+# Optional real-middleware Compose configuration. The offline demo does not use Compose.
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-videos}
+      POSTGRES_USER: ${POSTGRES_USER:-user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-demo_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./etc/create_table.sql:/docker-entrypoint-initdb.d/01_create_table.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-user} -d ${POSTGRES_DB:-videos}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${MQ_USER:-user}
+      RABBITMQ_DEFAULT_PASS: ${MQ_PASSWORD:-demo_password}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.2-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  translator:
+    build: .
+    profiles: ["workers"]
+    environment:
+      PROCESS_TYPE: translator
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-replace-me}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-videos}
+      POSTGRES_USER: ${POSTGRES_USER:-user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-demo_password}
+      MQ_HOST: rabbitmq
+      MQ_PORT: 5672
+      MQ_USER: ${MQ_USER:-user}
+      MQ_PASSWORD: ${MQ_PASSWORD:-demo_password}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      MEDIA_BASE_DIR: /app/data
+      TRANSLATE_RATE_LIMIT_ENABLED: "true"
+      TRANSLATE_REQUEST_TIMEOUT_SEC: ${TRANSLATE_REQUEST_TIMEOUT_SEC:-60}
+      TRANSLATE_ACCOUNT_ALIAS: ${TRANSLATE_ACCOUNT_ALIAS:-default}
+    volumes:
+      - media_data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  downloader:
+    build: .
+    profiles: ["workers"]
+    environment:
+      PROCESS_TYPE: downloader
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-videos}
+      POSTGRES_USER: ${POSTGRES_USER:-user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-demo_password}
+      MQ_HOST: rabbitmq
+      MQ_PORT: 5672
+      MQ_USER: ${MQ_USER:-user}
+      MQ_PASSWORD: ${MQ_PASSWORD:-demo_password}
+      MEDIA_BASE_DIR: /app/data
+    volumes:
+      - media_data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  uploader:
+    build: .
+    profiles: ["workers"]
+    # 上传阶段涉及外部发布副作用，当前架构明确保持单副本运行
+    deploy:
+      replicas: 1
+    environment:
+      PROCESS_TYPE: uploader
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-videos}
+      POSTGRES_USER: ${POSTGRES_USER:-user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-demo_password}
+      MQ_HOST: rabbitmq
+      MQ_PORT: 5672
+      MQ_USER: ${MQ_USER:-user}
+      MQ_PASSWORD: ${MQ_PASSWORD:-demo_password}
+      MEDIA_BASE_DIR: /app/data
+      BILIUP_COOKIES_PATH: /run/secrets/biliup_cookies.json
+    volumes:
+      - media_data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
+  redis_data:
+  media_data:

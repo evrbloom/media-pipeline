@@ -1,0 +1,10 @@
+target-version = "py311"
+line-length = 100
+
+[lint]
+select = ["E4", "E7", "E9", "F"]
+
+[lint.per-file-ignores]
+# Direct scripts locate src/ before importing it, without requiring an installed package.
+"scripts/demo_offline_pipeline.py" = ["E402"]
+"scripts/demo_real_middleware.py" = ["E402"]
