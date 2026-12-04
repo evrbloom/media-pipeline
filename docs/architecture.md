@@ -21,37 +21,37 @@
 ```mermaid
 sequenceDiagram
     autonumber
-    participant MQ as "RabbitMQ (video_to_upload)"
-    participant Up as "Uploader (Single Replica)"
-    participant DB as "PostgreSQL"
-    participant CLI as "Upload CLI (biliup / Stub)"
-    participant FS as "Local Media (MP4 & PNG)"
-    participant QOut as "dead_upload / manual_review"
+    participant MQ as RabbitMQ (video_to_upload)
+    participant Up as Uploader (Single Replica)
+    participant DB as PostgreSQL
+    participant CLI as Upload CLI (biliup / Stub)
+    participant FS as Local Media (MP4 & PNG)
+    participant QOut as dead_upload / manual_review
 
-    MQ->>Up: "Deliver upload task (prefetch=1)"
-    Up->>DB: "Load record & check current status"
-    alt "Pre-check fails (missing file / cookies / invalid argv)"
-        Up->>QOut: "Publish dead_upload_queue (confirm)"
-        Up-->>MQ: "basic_ack (status stays downloaded; no CLI call)"
-    else "Record already uploading (crash recovery)"
-        Up->>DB: "Update status = upload_uncertain"
-        Up->>QOut: "Publish manual_review_upload_queue (confirm)"
-        Up-->>MQ: "basic_ack (files preserved)"
-    else "Record is downloaded"
-        Up->>DB: "CAS claim: downloaded -> uploading"
-        Up->>CLI: "Invoke upload subprocess"
-        alt "Timeout / subprocess error / exit 0 without platform ID"
-            Up->>DB: "Mark status = upload_uncertain"
-            Up->>QOut: "Publish manual_review_upload_queue (confirm)"
-            Up-->>MQ: "basic_ack (files preserved, no blind retry)"
-        else "Confirmed platform_video_id parsed"
-            Up->>DB: "Persist platform_video_id & status = uploaded"
-            alt "DB commit confirmed"
-                Up->>FS: "Delete local MP4 & PNG (failure logs WARNING only)"
-                Up-->>MQ: "basic_ack"
-            else "DB commit failed"
-                Up->>QOut: "Publish manual_review_upload_queue with platform ID"
-                Up-->>MQ: "basic_ack (files preserved)"
+    MQ->>Up: Deliver upload task (prefetch=1)
+    Up->>DB: Load record & check current status
+    alt Pre-check fails (missing file / cookies / invalid argv)
+        Up->>QOut: Publish dead_upload_queue (confirm)
+        Up-->>MQ: basic_ack (status stays downloaded, no CLI call)
+    else Record already uploading (crash recovery)
+        Up->>DB: Update status = upload_uncertain
+        Up->>QOut: Publish manual_review_upload_queue (confirm)
+        Up-->>MQ: basic_ack (files preserved)
+    else Record is downloaded
+        Up->>DB: CAS claim (downloaded to uploading)
+        Up->>CLI: Invoke upload subprocess
+        alt Timeout / subprocess error / exit 0 without platform ID
+            Up->>DB: Mark status = upload_uncertain
+            Up->>QOut: Publish manual_review_upload_queue (confirm)
+            Up-->>MQ: basic_ack (files preserved, no blind retry)
+        else Confirmed platform_video_id parsed
+            Up->>DB: Persist platform_video_id & status = uploaded
+            alt DB commit confirmed
+                Up->>FS: Delete local MP4 & PNG (failure logs WARNING only)
+                Up-->>MQ: basic_ack
+            else DB commit failed
+                Up->>QOut: Publish manual_review_upload_queue with platform ID
+                Up-->>MQ: basic_ack (files preserved)
             end
         end
     end
